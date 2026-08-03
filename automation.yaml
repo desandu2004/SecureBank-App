@@ -1,0 +1,31 @@
+env:
+  contexts:
+    - name: securebank-staging
+      urls:
+        - https://staging.securebank.example
+      includePaths:
+        - https://staging.securebank.example/.*
+      excludePaths:
+        - https://staging.securebank.example/logout
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+  - type: spider
+    parameters:
+      context: securebank-staging
+      maxDuration: 5
+      maxDepth: 5
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 10
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: securebank-zap-report
+      reportTitle: SecureBank Staging DAST Report

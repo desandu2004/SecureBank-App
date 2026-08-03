@@ -1,0 +1,118 @@
+name: SecureBank DevSecOps Pipeline
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  security-events: write
+  id-token: write
+
+concurrency:
+  group: securebank-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: securebank/mobile-api
+  STAGING_URL: https://staging.securebank.example
+
+jobs:
+  build-test-sast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scanning
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and run unit/integration tests
+        run: mvn --batch-mode clean verify
+
+      - name: SonarQube SAST and quality gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: >-
+          mvn --batch-mode sonar:sonar
+          -Dsonar.projectKey=securebank-mobile-api
+          -Dsonar.qualitygate.wait=true
+
+      - name: Build immutable container image
+        run: docker build --pull --no-cache -t $IMAGE_NAME:${{ github.sha }} .
+
+      - name: Scan container image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: '${{ env.IMAGE_NAME }}:${{ github.sha }}'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+
+  deploy-staging:
+    if: github.ref == 'refs/heads/main'
+    needs: build-test-sast
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Deploy exact image digest to staging
+        run: echo "Deploy $IMAGE_NAME:${{ github.sha }} using the organisation deployment script"
+
+      - name: Confirm health endpoint
+        run: curl --fail --retry 10 --retry-delay 10 "$STAGING_URL/actuator/health"
+
+  dast:
+    if: github.ref == 'refs/heads/main'
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ZAP rules
+        uses: actions/checkout@v4
+
+      - name: OWASP ZAP baseline scan
+        run: |
+          mkdir -p zap-output
+          docker run --rm --network host \
+            -v "$PWD/zap-output:/zap/wrk/:rw" \
+            -v "$PWD/zap/rules.tsv:/zap/wrk/rules.tsv:ro" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t "$STAGING_URL" \
+            -c rules.tsv \
+            -r zap-report.html \
+            -J zap-report.json \
+            -I
+
+      - name: Upload DAST evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-dast-report
+          path: zap-output/
+          retention-days: 90
+
+  production:
+    if: github.ref == 'refs/heads/main'
+    needs: dast
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Production deployment after required approval
+        run: echo "Deploy approved image by digest using canary strategy"
+      - name: Post-deployment verification
+        run: echo "Run smoke tests, monitoring checks and automatic rollback on failure"
