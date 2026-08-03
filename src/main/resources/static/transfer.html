@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SecureBank Transfer</title>
+  <style>
+    body{font-family:Arial;background:#eef2f7;margin:0}.card{max-width:420px;margin:70px auto;background:white;padding:30px;border-radius:12px;box-shadow:0 8px 25px #0002}
+    input,button{width:100%;padding:12px;margin:8px 0;box-sizing:border-box}button{background:#174ea6;color:white;border:0;border-radius:6px}
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>Funds Transfer</h1>
+  <input id="recipient" placeholder="Recipient">
+  <input id="amount" type="number" min="0.01" step="0.01" placeholder="Amount">
+  <button onclick="transfer()">Submit transfer</button>
+  <p id="result"></p>
+  <a href="/login.html">Back to login</a>
+</div>
+<script>
+async function transfer(){
+ const response=await fetch('/api/transfer',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({recipient:document.getElementById('recipient').value,amount:Number(document.getElementById('amount').value)})});
+ document.getElementById('result').textContent=response.ok?'Transfer request accepted':'Check recipient and amount';
+}
+</script>
+</body>
+</html>

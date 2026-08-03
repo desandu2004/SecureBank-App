@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SecureBank Login</title>
+  <style>
+    body{font-family:Arial;background:#eef2f7;margin:0}.card{max-width:420px;margin:70px auto;background:white;padding:30px;border-radius:12px;box-shadow:0 8px 25px #0002}
+    input,button{width:100%;padding:12px;margin:8px 0;box-sizing:border-box}button{background:#174ea6;color:white;border:0;border-radius:6px}
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>SecureBank</h1>
+  <p>Demonstration login page</p>
+  <input id="username" placeholder="Username">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="login()">Sign in</button>
+  <p id="result"></p>
+  <a href="/transfer.html">Open transfer demonstration</a>
+</div>
+<script>
+async function login(){
+ const response=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({username:document.getElementById('username').value,password:document.getElementById('password').value})});
+ document.getElementById('result').textContent=response.ok?'Login request validated':'Please enter both fields';
+}
+</script>
+</body>
+</html>

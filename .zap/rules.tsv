@@ -1,0 +1,4 @@
+# ZAP rule configuration
+# Rule ID    Action    Comment
+10021	IGNORE	X-Content-Type-Options is set by the application
+10020	IGNORE	X-Frame-Options is set by the application
