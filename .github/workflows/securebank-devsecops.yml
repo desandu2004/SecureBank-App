@@ -14,6 +14,8 @@ permissions:
 jobs:
   build-test-scan:
     runs-on: ubuntu-latest
+         env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
     steps:
       - name: Checkout source code
@@ -37,9 +39,9 @@ jobs:
           path: target/surefire-reports/
 
       - name: Run SonarCloud SAST
-        if: ${{ secrets.SONAR_TOKEN != '' }}
+        if: ${{ env.SONAR_TOKEN != '' }}
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: mvn --batch-mode sonar:sonar -Dsonar.token=$SONAR_TOKEN
 
